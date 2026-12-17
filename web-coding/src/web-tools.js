@@ -26,6 +26,19 @@ async function loadParsers() {
   pdfParse = pdfModule.default || pdfModule;
 }
 
+/** Normalize URLs copied from Markdown links or angle-bracket formatting. */
+function normalizeUrl(rawUrl) {
+  if (typeof rawUrl !== "string") return rawUrl;
+  let value = rawUrl.trim();
+  const markdown = value.match(/^\[([^\]]+)\]\((https?:\/\/[^)]+)\)$/i);
+  if (markdown) value = markdown[2];
+  value = value.replace(/^<|>$/g, "");
+  // Recover from a model that retained only the opening Markdown bracket.
+  if (value.startsWith("[http://") || value.startsWith("[https://")) value = value.slice(1);
+  if (value.endsWith("]")) value = value.slice(0, -1);
+  return value;
+}
+
 // Bound network and prompt payload sizes so a remote page cannot exhaust the
 // agent's memory or overwhelm the model context.
 const MAX_DOWNLOAD_BYTES = 5 * 1024 * 1024;
@@ -100,7 +113,9 @@ async function extractHtml(bytes) {
   const $ = cheerio.load(html);
   $("script, style, noscript, template, svg, canvas").remove();
   const title = $("title").first().text().trim();
-  const text = $("body").text(" ").replace(/\s+/g, " ").trim();
+  // Call text() without an argument; passing an argument is Cheerio's setter
+  // form and returns a Cheerio collection rather than a JavaScript string.
+  const text = $("body").text().replace(/\s+/g, " ").trim();
   return { format: "html", title, text: text.slice(0, MAX_EXTRACTED_CHARS), truncated: text.length > MAX_EXTRACTED_CHARS };
 }
 
@@ -114,7 +129,7 @@ async function extractPdf(bytes) {
 
 /** Fetch and extract one user-provided HTML page or online PDF. */
 export async function fetchWebSource({ url, format = "auto" }) {
-  const response = await download(url);
+  const response = await download(normalizeUrl(url));
   const lowerType = response.contentType.toLowerCase();
   const isPdf = format === "pdf" || lowerType.includes("application/pdf") || response.url.toLowerCase().endsWith(".pdf");
   const extracted = isPdf ? await extractPdf(response.bytes) : await extractHtml(response.bytes);

@@ -27,7 +27,7 @@ export OLLAMA_MODEL=qwen2.5-coder:7b
 npm start
 ```
 
-Example request:
+Example request (plain URLs or Markdown links are accepted):
 
 ```text
 Read https://example.com/api-docs and implement the client in src/client.js.
